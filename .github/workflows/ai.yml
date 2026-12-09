@@ -3,6 +3,7 @@
 #   GEMINI_API_KEY      : Google AI Studio 에서 받은 키
 #   GEMINI_API_KEY_2~_4 : (있으면) 한도 찼을 때 차례로 쓰는 서브 키
 #   VAULT_KEY           : 사이트 설정 화면에서 만든 열쇠 (데이터 암호화)
+# 알림: 앱 설정 → 알림 켜기 를 누른 기기로 답장·편지 알림을 보냄 (data/push.json, 따로 Secret 필요 없음)
 name: ai
 
 on:
@@ -51,7 +52,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: pip install -q cryptography
+      - run: pip install -q cryptography pywebpush
 
       - name: 만들기
         run: |
@@ -77,3 +78,9 @@ jobs:
             sleep $((i * 3))
           done
           exit 1
+
+      - name: 알림
+        if: ${{ inputs.mode != 'memory' }}
+        run: |
+          [ -f "$RUNNER_TEMP/patch.json" ] || exit 0
+          python .github/scripts/notify.py "$RUNNER_TEMP/patch.json" || true

@@ -870,6 +870,9 @@
             '<div class="kv"><span>열쇠</span><span class="mono" id="keyShow">••••••••••••</span></div>' +
             '<div class="row"><button class="btn" id="keyToggle" type="button">보기</button><button class="btn" id="keyCopy" type="button">복사</button><button class="btn" id="keyChange" type="button">바꾸기</button></div>' +
             '<p class="hint">다른 기기에서 쓰려면 같은 토큰(또는 새 토큰)과 <b>같은 열쇠</b>를 넣으면 돼요.</p>' +
+            '<div class="kv"><span>알림</span><span id="pushState">확인 중…</span></div>' +
+            '<div class="row"><button class="btn primary" id="pushOn" type="button">🔔 이 기기 알림 켜기</button><button class="btn" id="pushOff" type="button">끄기</button></div>' +
+            '<p class="hint">답장·편지·답글이 오면 알려 줘요. 아이폰은 Safari <b>공유 → 홈 화면에 추가</b>한 앱으로 열어서 켜야 해요 (iOS 16.4 이상). 기기마다 한 번씩 켜 주세요.</p>' +
             '<a class="btn wide" href="https://github.com/' + esc(repo) + '/actions" target="_blank" rel="noopener">Actions 기록 열기</a></section>' +
             '<div class="spacer"></div>';
 
@@ -885,6 +888,7 @@
         });
         renderMemory(true);
         syncThemeUI();
+        updatePushUI();
         updateBar();
     }
     function syncThemeUI() {
@@ -1007,6 +1011,71 @@
             var ym = name.slice(5, 12).split('-');
             modal({ title: ym[0] + '년 ' + Number(ym[1]) + '월 대화', sheet: true, html: h || '<p class="empty">비어 있어요</p>' });
         } catch (e) { fail(e, '불러오지 못했어요'); }
+    }
+
+    // ================================================================ 알림 (웹 푸시)
+    // 이 기기를 data/push.json 에 등록 → 답장이 저장되면 .github/scripts/notify.py 가 알림을 보냄
+    var PUSH = 'data/push.json';
+    var b64url = function (u8) { return Core.b64(u8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+    var pushOK = function () { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; };
+    var isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var standalone = function () { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; };
+    async function pushSub() {
+        if (!pushOK()) return null;
+        var reg = await navigator.serviceWorker.getRegistration();
+        return reg ? reg.pushManager.getSubscription() : null;
+    }
+    async function updatePushUI() {
+        var el = $('#pushState');
+        if (!el) return;
+        if (!pushOK()) { el.textContent = isIOS && !standalone() ? '홈 화면 앱에서 켤 수 있어요' : '이 브라우저는 안 돼요'; return; }
+        if (Notification.permission === 'denied') { el.textContent = '알림이 막혀 있어요'; return; }
+        try { el.textContent = (await pushSub()) ? '켜짐 🔔' : '꺼짐'; } catch (e) { el.textContent = '꺼짐'; }
+    }
+    async function enablePush() {
+        if (!pushOK()) {
+            toast(isIOS ? 'Safari 공유 버튼 → 홈 화면에 추가 → 그 앱으로 열어서 켜 주세요' : '이 브라우저는 알림을 지원하지 않아요', 4500);
+            return;
+        }
+        var perm = await Notification.requestPermission();        // 버튼 누르자마자 물어봐야 아이폰에서 뜸
+        if (perm !== 'granted') {
+            toast(isIOS ? '알림을 허용해야 해요. 설정 앱 → 알림 → Yvan 에서 켤 수 있어요' : '브라우저에서 알림을 허용해 주세요', 4500);
+            return;
+        }
+        toast('알림 켜는 중…', 6000);
+        try {
+            var reg = await navigator.serviceWorker.register('sw.js');
+            await navigator.serviceWorker.ready;
+            var push = await Core.modifyJSON(PUSH, { subs: [] }, function (d) { d.subs = d.subs || []; }, '알림');
+            if (!push.vapid) {                                       // 처음 한 번: 알림용 열쇠 만들기 (암호화돼서 저장)
+                var kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+                var pub = b64url(new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey)));
+                var jwk = await crypto.subtle.exportKey('jwk', kp.privateKey);
+                push = await Core.modifyJSON(PUSH, { subs: [] }, function (d) { if (!d.vapid) d.vapid = { public: pub, private: jwk.d }; }, '알림 열쇠');
+            }
+            var old = await reg.pushManager.getSubscription();
+            if (old) await old.unsubscribe();
+            var sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Core.unb64(push.vapid.public) });
+            var j = sub.toJSON();
+            await Core.modifyJSON(PUSH, { subs: [] }, function (d) {
+                d.subs = (d.subs || []).filter(function (x) { return x.endpoint !== j.endpoint; });
+                d.subs.push({ endpoint: j.endpoint, keys: j.keys, device: (isIOS ? 'iPhone' : navigator.platform || 'PC'), at: stamp() });
+            }, '알림 기기 등록');
+            toast('알림을 켰어요! 앱을 닫아 두면 답장이 올 때 알려 줘요 🔔', 3500);
+        } catch (e) { fail(e, '알림을 켜지 못했어요: ' + (e.message || '')); }
+        updatePushUI();
+    }
+    async function disablePush() {
+        try {
+            var sub = await pushSub();
+            if (sub) {
+                var ep = sub.endpoint;
+                await sub.unsubscribe();
+                await Core.modifyJSON(PUSH, { subs: [] }, function (d) { d.subs = (d.subs || []).filter(function (x) { return x.endpoint !== ep; }); }, '알림 끄기');
+            }
+            toast('이 기기 알림을 껐어요');
+        } catch (e) { fail(e, '알림을 끄지 못했어요'); }
+        updatePushUI();
     }
 
     // ================================================================ 설치 마법사
@@ -1230,6 +1299,8 @@
             if (!t) return;
             if (t.id === 'pickAv') $('#avFile').click();
             if (t.id === 'bgPick') $('#bgFile').click();
+            if (t.id === 'pushOn') enablePush();
+            if (t.id === 'pushOff') disablePush();
             if (t.id === 'ktPick') $('#ktFile').click();
             if (t.id === 'ktDel' && draft) { draft.theme.kt = null; syncThemeUI(); updateBar(); }
             if (t.id === 'bgDel' && draft) { draft.theme.bgImg = ''; syncThemeUI(); updateBar(); }
@@ -1331,6 +1402,7 @@
         if (!Core.token() || !Core.keyText()) { showSetup(); return; }
         $('#main').hidden = false;
         start().then(function (ok) {
+            if (ok && cfg && location.hash === '#letters') { switchTab('letters'); history.replaceState(null, '', location.pathname); }
             if (ok && !cfg) { switchTab('settings'); setTimeout(function () { toast('설정을 먼저 저장해 주세요', 3000); }, 300); }
         });
     }
