@@ -274,11 +274,14 @@
     }
     async function loadStore() { store = norm((await Core.readJSON(CHAT, FB())).data); }
     async function loadCfg() { cfg = (await Core.readJSON(CONFIG, null)).data; }
-    async function loadAvatar() {
-        var p = cfg && cfg.ai_photo;
+    async function loadAvatar(t) {
+        t = t || (cfg && cfg.theme) || {};
+        var p = (draft && tab === 'settings' ? draft.ai_photo : cfg && cfg.ai_photo) || (t.kt && t.kt.profile);
         avatarURL = '';
         if (p) { try { avatarURL = await Core.imageURL(p); } catch (e) { } }
         renderHeader();
+        var pv = $('#themePrev .side'); if (pv) pv.innerHTML = avatarHTML();
+        var ap = $('#avPrev'); if (ap && !(draft && draft.ai_photo && draft.ai_photo !== (cfg && cfg.ai_photo))) ap.innerHTML = avatarHTML();
         if (tab === 'chat') renderChat();
     }
     function avatarHTML(cls) {
@@ -362,6 +365,8 @@
             sendText: prop(sb, '-ios-text-color'), recvText: prop(rb, '-ios-text-color'),
             accent: prop(ib, '-ios-send-normal-background-color')
         };
+        var prof = (/'([^']+)'/.exec(prop(css.replace(/\/\*[\s\S]*?\*\//g, ''), '-ios-profile-images')) || [])[1];
+        if (prof) { var pi = await getImg(prof); if (pi) { pi.path = pi.path || await uploadRaw(pi.bytes); kt.profile = pi.path; } }
         var bgName = (/'([^']+)'/.exec(prop(bg, '-ios-background-image')) || [])[1], bgPath = '';
         if (bgName) { var bi = await getImg(bgName); if (bi) { bi.path = bi.path || await uploadRaw(bi.bytes); bgPath = bi.path; } }
         return { kt: kt, bg: (prop(bg, 'background-color').match(/#[0-9a-f]{6}/i) || [''])[0], bgImg: bgPath };
@@ -428,6 +433,7 @@
             dark = (0.299 * r + 0.587 * g + 0.114 * b) < 140;
         }
         $('#app').classList.toggle('bg-dark', dark);
+        loadAvatar(t);
         $('#app').classList.toggle('bg-light', !!m && !dark);
     }
 
