@@ -37,7 +37,7 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
@@ -59,7 +59,13 @@ jobs:
           args=("$MODE" --out "$RUNNER_TEMP/patch.json")
           [ -n "$DAY" ] && args+=(--date "$DAY")
           [ "$FORCE" = "true" ] && args+=(--force)
-          python .github/scripts/ai.py "${args[@]}"
+          # 실패하면(서버가 바쁨 등) 1분 쉬고 최대 3번까지 알아서 다시
+          for i in 1 2 3; do
+            python .github/scripts/ai.py "${args[@]}" && exit 0
+            [ "$i" -lt 3 ] || exit 1
+            echo "다시 시도 ($i/2) — 1분 뒤"
+            sleep 60
+          done
 
       - name: 저장
         run: |

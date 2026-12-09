@@ -168,7 +168,7 @@
         var before = {};
         try { ((await api(wf + '/runs?per_page=10')).workflow_runs || []).forEach(function (r) { before[r.id] = 1; }); } catch (e) {}
         await api(wf + '/dispatches', { method: 'POST', body: { ref: BRANCH, inputs: Object.assign({ mode: mode }, inputs || {}) } });
-        for (var i = 0; i < 40; i++) {                         // 최대 약 6분
+        for (var i = 0; i < 70; i++) {                         // 최대 약 10분 (실패하면 Actions가 알아서 다시 시도하니까 넉넉히)
             await new Promise(function (r) { setTimeout(r, i < 3 ? 5000 : 9000); });
             var run = null;
             try { run = ((await api(wf + '/runs?event=workflow_dispatch&per_page=10')).workflow_runs || []).filter(function (r) { return !before[r.id]; }).pop(); } catch (e) {}
