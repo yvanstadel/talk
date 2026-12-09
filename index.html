@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Yvan</title>
+<meta name="theme-color" content="#bacee0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#20242a" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Yvan">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="setup" hidden></div>
+
+  <div id="main" hidden>
+    <!-- 채팅 -->
+    <section class="view on" id="view-chat">
+      <header class="bar" id="chatHead">
+        <div class="who"></div>
+        <div class="acts">
+          <button class="icon" id="btnSearch" aria-label="검색"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button>
+          <button class="icon" id="btnFavs" aria-label="하트 모아 보기"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
+          <button class="icon" id="btnReload" aria-label="새로 고침"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.1-5"/><path d="M19 4v4h-4"/></svg></button>
+        </div>
+      </header>
+      <div id="msgs"></div>
+      <form id="composer" autocomplete="off">
+        <button type="button" class="icon plus" id="btnPlus" aria-label="사진 보내기"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+        <textarea id="input" rows="1" placeholder="메시지 입력"></textarea>
+        <button type="submit" id="btnSend" aria-label="보내기"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+        <input type="file" id="file" accept="image/*" hidden>
+      </form>
+    </section>
+
+    <!-- 편지 -->
+    <section class="view" id="view-letters">
+      <header class="bar" id="lettersHead"></header>
+      <div class="scroll" id="lettersBody"></div>
+    </section>
+
+    <!-- 설정 -->
+    <section class="view" id="view-settings">
+      <header class="bar"><h1>설정</h1></header>
+      <div class="scroll" id="settingsBody"></div>
+      <div id="saveBar" hidden>
+        <button class="btn" id="revertBtn">되돌리기</button>
+        <button class="btn primary" id="saveBtn">저장</button>
+      </div>
+      <input type="file" id="avFile" accept="image/*" hidden>
+    </section>
+
+    <nav class="tabbar">
+      <button data-tab="chat" class="on"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span>채팅</span></button>
+      <button data-tab="letters"><svg viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/></svg><span>편지</span></button>
+      <button data-tab="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg><span>설정</span></button>
+    </nav>
+  </div>
+</div>
+
+<div id="viewer" hidden><img alt=""></div>
+<div id="toast"></div>
+
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
