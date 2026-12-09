@@ -379,3 +379,14 @@ input[type=range] { width: 100%; margin-top: 8px; accent-color: #f0b400; }
 .bg-light #chatHead, .bg-light #chatHead .icon, .bg-light #msgs .name, .bg-light .preview .name { color: #191919; }
 .bg-light #msgs .meta, .bg-light .preview .meta, .bg-light #msgs .more, .bg-light .chat-empty { color: #5f6d7b; }
 .bg-light #msgs .day span { background: rgba(0, 0, 0, .1); color: #191919; }
+
+/* 식빵 말풍선 · 물방울 무늬 · 조선굴림체 */
+.shape-bread .bubble {
+    border: 2px solid #7a6553; border-radius: calc(var(--bubble-r, 12px) + 4px) calc(var(--bubble-r, 12px) + 4px) 6px 6px;
+    box-shadow: 5px 1px 0 -1px #e7b46a, 6px 1px 0 0 #7a6553; margin-right: 6px;
+}
+.shape-bread .msg.me .bubble { box-shadow: 5px 1px 0 -1px #e7b46a, 6px 1px 0 0 #7a6553, 7px 4px 0 0 #6e6259; }
+.shape-bread .msg.first.ai .bubble, .shape-bread .msg.first.me .bubble { border-top-left-radius: calc(var(--bubble-r, 12px) + 4px); border-top-right-radius: calc(var(--bubble-r, 12px) + 4px); }
+.shape-bread .photo { border: 2px solid #7a6553; }
+.pat-dots #msgs, .pat-dots .preview { background-image: radial-gradient(rgba(255, 255, 255, .55) 1.6px, transparent 1.8px); background-size: 34px 34px; }
+.face-chosun #msgs, .face-chosun .preview, .face-chosun #chatHead b, .face-chosun #input { font-family: 'ChosunGu', "Apple SD Gothic Neo", sans-serif; }
