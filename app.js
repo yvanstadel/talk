@@ -16,7 +16,8 @@
         think: { chat: 'high', letter: 'high' },
         temperature: 0.95, max_bubbles: 4, one_sentence: false,
         max_chat_replies_per_day: 60, max_letter_replies: 5,
-        memory_every: 40, memory_chars: 600, history: 30, history_days: 3
+        memory_every: 40, memory_chars: 600, history: 30, history_days: 3,
+        theme: { bg: '', bgImg: '', dim: 0, me: '', meText: '', ai: '', aiText: '', radius: 15, font: 15 }
     };
     var PHOTO_RULE = '- 아주 가끔(대화 여러 번에 한 번 정도), 상황에 어울릴 때만 사진을 보낼 수 있어. 그때는 말풍선 하나를 통째로 (사진: 무엇을 찍은 사진인지 짧은 설명) 형식으로 써. 괄호는 사진에만 써.';
     var PROMPTS = [
@@ -43,7 +44,18 @@
     var PATHS = ['ai_name', 'user_name', 'ai_photo', 'timezone']
         .concat(PROMPTS.map(function (p) { return 'prompt.' + p[0]; }))
         .concat(['models.main', 'models.light', 'think.chat', 'think.letter', 'one_sentence'])
-        .concat(NUMS.map(function (n) { return n[0]; }));
+        .concat(NUMS.map(function (n) { return n[0]; }))
+        .concat(['theme.bg', 'theme.bgImg', 'theme.dim', 'theme.me', 'theme.meText', 'theme.ai', 'theme.aiText', 'theme.radius', 'theme.font']);
+    // 꾸미기 기본 모양 (빈 값이면 기본 카톡풍)
+    var PRESETS = [
+        ['카톡 기본', { bg: '', bgImg: '', dim: 0, me: '', meText: '', ai: '', aiText: '', radius: 15, font: 15 }],
+        ['아이메시지', { bg: '#ffffff', bgImg: '', dim: 0, me: '#0a84ff', meText: '#ffffff', ai: '#e9e9eb', aiText: '#111111', radius: 18, font: 16 }],
+        ['핑크', { bg: '#f9e3ea', bgImg: '', dim: 0, me: '#f4a7bb', meText: '#3d1f28', ai: '#ffffff', aiText: '#3d1f28', radius: 18, font: 15 }],
+        ['와인', { bg: '#2a1a20', bgImg: '', dim: 0, me: '#8e2f4f', meText: '#ffffff', ai: '#3d2a31', aiText: '#f3e6ea', radius: 16, font: 15 }],
+        ['아이보리', { bg: '#f4efe6', bgImg: '', dim: 0, me: '#e8dcc8', meText: '#3b342a', ai: '#ffffff', aiText: '#3b342a', radius: 14, font: 15 }]
+    ];
+    var COLORS = [['bg', '배경색', '#bacee0'], ['me', '내 말풍선', '#fee500'], ['meText', '내 글자', '#191919'], ['ai', '{ai} 말풍선', '#ffffff'], ['aiText', '{ai} 글자', '#191919']];
+
 
     var OOC_RE = /\*\s*OOC\s*[:：][\s\S]*?\*/gi;
     var PHOTO_RE = /^\(\s*사진\s*[:：]\s*([^()]+?)\s*\)$/;
@@ -271,6 +283,37 @@
     function avatarHTML(cls) {
         return '<span class="av ' + (cls || '') + '">' + (avatarURL ? '<img src="' + avatarURL + '" alt="">' : esc(String(C('ai_name')).slice(0, 1))) + '</span>';
     }
+    // 채팅방 꾸미기 적용 (#app 에 CSS 변수로)
+    var themeImg = { path: '', url: '' };
+    async function applyTheme(t) {
+        t = t || (cfg && cfg.theme) || {};
+        var st = $('#app').style;
+        var setVar = function (k, v) { if (v) st.setProperty(k, v); else st.removeProperty(k); };
+        setVar('--bg', t.bg);
+        setVar('--head', t.bg ? t.bg + 'ee' : '');
+        setVar('--me', t.me); setVar('--me-t', t.meText);
+        setVar('--ai', t.ai); setVar('--ai-t', t.aiText);
+        setVar('--bubble-r', t.radius ? t.radius + 'px' : '');
+        setVar('--font', t.font ? t.font + 'px' : '');
+        var url = '';
+        if (t.bgImg) {
+            if (themeImg.path !== t.bgImg) {
+                try { themeImg = { path: t.bgImg, url: await Core.imageURL(t.bgImg) }; } catch (e) { themeImg = { path: '', url: '' }; }
+            }
+            url = themeImg.url;
+        }
+        var dim = Math.max(0, Math.min(80, +t.dim || 0)) / 100;
+        setVar('--chat-img', url ? 'linear-gradient(rgba(0,0,0,' + dim + '),rgba(0,0,0,' + dim + ')), url("' + url + '")' : '');
+        $('#app').classList.toggle('has-img', !!url);
+        var dark = false, m = /^#([0-9a-f]{6})$/i.exec(t.bg || '');
+        if (m) {
+            var n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+            dark = (0.299 * r + 0.587 * g + 0.114 * b) < 140;
+        }
+        $('#app').classList.toggle('bg-dark', dark);
+        $('#app').classList.toggle('bg-light', !!m && !dark);
+    }
+
     function renderHeader() {
         $('#chatHead .who').innerHTML = avatarHTML('sm') + '<b>' + esc(C('ai_name')) + '</b>';
         document.title = C('ai_name');
@@ -670,6 +713,20 @@
                 return '<label>' + esc(n[1]) + '<input class="field" type="number" inputmode="decimal" data-p="' + n[0] + '" data-kind="num" min="' + n[3] + '" max="' + n[4] + '" step="' + n[5] + '" placeholder="' + DEF[n[0]] + '"><small>' + esc(n[2]) + '</small></label>';
             }).join('') + '</div></section>';
 
+        h += '<section class="card" id="themeCard"><h2>채팅방 꾸미기</h2>' +
+            '<div class="preview" id="themePrev"><div class="msg ai first"><div class="side">' + avatarHTML() + '</div><div class="col"><div class="name">' + esc(C('ai_name')) + '</div>' +
+            '<div class="line"><div class="bubble">put the wool slippers on</div><div class="meta"><span>오후 2:15</span></div></div></div></div>' +
+            '<div class="msg me first"><div class="col"><div class="line"><div class="bubble">im wearing socks!!</div><div class="meta"><span>오후 2:16</span></div></div></div></div></div>' +
+            '<p class="hint">미리 만든 모양</p><div class="chips">' + PRESETS.map(function (p, i) { return '<button class="chip" type="button" data-preset="' + i + '">' + esc(p[0]) + '</button>'; }).join('') + '</div>' +
+            '<p class="hint">배경 사진</p><div class="row"><button class="btn" id="bgPick" type="button">사진 고르기</button><button class="btn" id="bgDel" type="button">사진 빼기</button></div>' +
+            '<label>사진 어둡게 <span class="cnt" id="dimVal"></span><input type="range" min="0" max="70" step="5" data-p="theme.dim" data-kind="num"></label>' +
+            '<div class="colors">' + COLORS.map(function (c) {
+                return '<div class="color-row"><span>' + esc(c[1].replace('{ai}', C('ai_name'))) + '</span><input type="color" data-color="' + c[0] + '"><button class="mini" type="button" data-reset="' + c[0] + '">기본</button></div>';
+            }).join('') + '</div>' +
+            '<label>말풍선 둥글기 <span class="cnt" id="radVal"></span><input type="range" min="4" max="24" step="1" data-p="theme.radius" data-kind="num"></label>' +
+            '<label>글자 크기 <span class="cnt" id="fontVal"></span><input type="range" min="13" max="19" step="1" data-p="theme.font" data-kind="num"></label>' +
+            '<p class="hint">고르는 대로 바로 보여요. 아래 <b>저장</b>을 눌러야 다른 기기에도 똑같이 적용돼요.</p></section>';
+
         h += '<section class="card" id="memCard"><h2>기억</h2><p class="hint" id="memInfo"></p>' +
             '<textarea class="field xl" id="memText" placeholder="아직 정리된 기억이 없어요"></textarea>' +
             '<div class="row"><button class="btn" id="memSave" type="button">기억 저장</button><button class="btn" id="memRun" type="button">지금 다시 정리</button></div>' +
@@ -699,7 +756,23 @@
             updateCount(el);
         });
         renderMemory(true);
+        syncThemeUI();
         updateBar();
+    }
+    function syncThemeUI() {
+        if (!draft) return;
+        var t = draft.theme || {};
+        $$('[data-color]').forEach(function (el) {
+            var k = el.dataset.color, def = COLORS.find(function (c) { return c[0] === k; })[2];
+            el.value = /^#[0-9a-f]{6}$/i.test(t[k] || '') ? t[k] : def;
+            el.parentNode.classList.toggle('custom', !!t[k]);
+        });
+        var set = function (id, v) { var e = $(id); if (e) e.textContent = v; };
+        set('#dimVal', (t.dim || 0) + '%');
+        set('#radVal', (t.radius || 15) + 'px');
+        set('#fontVal', (t.font || 15) + 'px');
+        $$('[data-p^="theme."]').forEach(function (el) { var v = getP(draft, el.dataset.p); if (v != null && v !== '') el.value = v; });
+        applyTheme(t);
     }
     function updateCount(el) {
         var c = $('[data-cnt="' + el.dataset.p + '"]');
@@ -716,6 +789,7 @@
         setP(draft, el.dataset.p, v);
         if (el.tagName === 'TEXTAREA') autosize(el);
         updateCount(el);
+        if (el.dataset.p.indexOf('theme.') === 0) syncThemeUI();
         updateBar();
     }
     async function saveSettings() {
@@ -911,6 +985,7 @@
         try { await Promise.all([loadCfg(), loadStore()]); }
         catch (e) { fail(e, '불러오지 못했어요'); return false; }
         renderHeader();
+        applyTheme();
         renderChat({ bottom: true });
         loadAvatar();
         return true;
@@ -947,7 +1022,7 @@
         $('#btnFavs').onclick = showFavs;
         $('#btnReload').onclick = async function () {
             var b = this; b.disabled = true;
-            try { await Promise.all([loadCfg(), loadStore()]); renderChat(); loadAvatar(); toast('새로 고쳤어요'); }
+            try { await Promise.all([loadCfg(), loadStore()]); applyTheme(); renderChat(); loadAvatar(); toast('새로 고쳤어요'); }
             catch (e) { fail(e, '불러오지 못했어요'); }
             b.disabled = false;
         };
@@ -1025,6 +1100,15 @@
             var t = e.target.closest('button');
             if (!t) return;
             if (t.id === 'pickAv') $('#avFile').click();
+            if (t.id === 'bgPick') $('#bgFile').click();
+            if (t.id === 'bgDel' && draft) { draft.theme.bgImg = ''; syncThemeUI(); updateBar(); }
+            if (t.dataset.preset != null && draft) {
+                var keepImg = draft.theme.bgImg;
+                draft.theme = clone(PRESETS[+t.dataset.preset][1]);
+                if (+t.dataset.preset === 0) draft.theme.bgImg = keepImg;
+                syncThemeUI(); updateBar();
+            }
+            if (t.dataset.reset && draft) { draft.theme[t.dataset.reset] = ''; syncThemeUI(); updateBar(); }
             if (t.id === 'memSave') saveMemory();
             if (t.id === 'memRun') runMemory();
             if (t.id === 'arcLoad') loadArchive();
@@ -1056,6 +1140,25 @@
                 catch (err) { Core.keyText(oldK); toast('열쇠가 맞지 않아요', 3000); }
             }
         });
+        sb.addEventListener('input', function (e) {
+            var k = e.target.dataset && e.target.dataset.color;
+            if (!k || !draft) return;
+            draft.theme[k] = e.target.value;
+            syncThemeUI(); updateBar();
+        });
+        $('#bgFile').onchange = async function () {
+            var f = this.files[0];
+            this.value = '';
+            if (!f || !draft) return;
+            toast('배경 사진 올리는 중…');
+            try {
+                var up = await Core.uploadImage(f, 'profile');
+                themeImg = { path: up.path, url: up.url };
+                draft.theme.bgImg = up.path;
+                syncThemeUI(); updateBar();
+                toast('아래 저장을 누르면 다른 기기에도 적용돼요');
+            } catch (e) { fail(e, '사진을 올리지 못했어요'); }
+        };
         $('#avFile').onchange = async function () {
             var f = this.files[0];
             this.value = '';
@@ -1071,7 +1174,7 @@
             } catch (e) { fail(e, '사진을 올리지 못했어요'); }
         };
         $('#saveBtn').onclick = saveSettings;
-        $('#revertBtn').onclick = function () { draft = null; renderSettings(true); toast('되돌렸어요'); };
+        $('#revertBtn').onclick = function () { draft = null; renderSettings(true); applyTheme(); toast('되돌렸어요'); };
 
         // 창으로 돌아오면 다시 읽기
         document.addEventListener('visibilitychange', function () {
